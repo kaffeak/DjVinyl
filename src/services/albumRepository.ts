@@ -1,8 +1,11 @@
 import {ID, Query} from "appwrite";
 import {db, databaseId} from "@/src/services/appwrite";
-import {NewAlbumData} from "@/src/types/album";
+import {Album, NewAlbumData} from "@/src/types/album";
 
 export type AlbumUpdates = {
+  title?: Album["title"];
+  artist?: Album["artist"];
+  sides?: Album["sides"];
   url?: string;
   backCoverUrl?: string;
   genres?: string[];

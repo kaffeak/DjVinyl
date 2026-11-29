@@ -1,4 +1,4 @@
-import {Album, NewAlbumData} from "@/src/types/album";
+import {Album, AlbumDetails, NewAlbumData} from "@/src/types/album";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {getMetadataNeeds} from "@/src/utils/albumMetadata";
 import {fetchAlbumArtwork, fetchAlbumMetadata} from "@/src/services/musicMetadata";
@@ -13,6 +13,8 @@ type MetadataRetryInfo = {
 };
 
 export type ArtworkRefreshResult = | "updated" | "unchanged" | "skipped" | "busy" | "failed";
+
+export type AlbumEditResult = | "updated" | "unchanged" | "invalid" | "busy" | "skipped" | "failed";
 
 export type ArtworkPreview = {
   libraryId: string;
@@ -567,6 +569,60 @@ export function useAlbumLibrary(owner: string){
     [owner, loadAlbumMetadata]
   );
 
+  const updateAlbumDetails = useCallback(async (albumId: string, details: AlbumDetails): Promise<AlbumEditResult> => {
+    const libraryId = owner;
+
+    if (!libraryId || loadedLibraryId !== libraryId || activeLibraryRef.current !== libraryId) return "skipped";
+
+    const album = albumsRef.current.find((item) => item.$id === albumId);
+
+    if (!album) return "skipped";
+
+    const title = details.title.trim();
+    const artist = details.artist.trim();
+    const sides = details.sides;
+
+    if (!title || !artist || !Number.isSafeInteger(sides) || sides < 1) return "invalid";
+
+    const changes: Partial<AlbumDetails> = {};
+
+    if (title !== album.title) changes.title = title;
+
+    if (artist !== album.artist) changes.artist = artist;
+
+    if (sides !== album.sides) changes.sides = sides;
+
+    if (Object.keys(changes).length === 0) return "unchanged";
+
+    const key = `${libraryId}:${albumId}`;
+
+    if (metadataInFlight.current.has(key)) return "busy";
+
+    metadataInFlight.current.add(key);
+
+    try {
+      if (activeLibraryRef.current !== libraryId) return "skipped";
+
+      await updateAlbum(libraryId, albumId, changes);
+
+      if (activeLibraryRef.current === libraryId){
+        setAlbums((previous) => previous.map((item) => item.$id === albumId ? { ...item, ...changes } : item));
+      }
+
+      return "updated";
+    } catch (error) {
+      console.error(
+        "[ALBUM:EDIT:FAILED]",
+        albumId,
+        error
+      );
+
+      return "failed";
+    } finally {
+      metadataInFlight.current.delete(key);
+    }
+  }, [owner, loadedLibraryId]);
+
   const updateGenres = async (albumTitle: string, albumArtist: string, newGenres: string[]) => {
     const album = albums.find((a) => a.title === albumTitle && a.artist === albumArtist);
 
@@ -611,6 +667,7 @@ export function useAlbumLibrary(owner: string){
     addAlbum,
     removeAlbum,
     updateGenres,
+    updateAlbumDetails,
     refreshAlbumArtwork,
     previewAlbumArtwork,
     applyArtworkPreview,

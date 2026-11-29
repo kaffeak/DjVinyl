@@ -13,8 +13,13 @@ import {useCallback, useEffect, useMemo, useState} from "react";
 import AlbumInfoModal from "@/src/components/albumInfoModal";
 import AlbumGridItem from "@/src/components/albumGridItem";
 import {Ionicons} from "@expo/vector-icons";
-import type {Album} from "@/src/types/album";
-import type {ArtworkPreview, ArtworkPreviewSearchResult, ArtworkRefreshResult} from "@/src/hooks/useAlbumLibrary";
+import type {Album, AlbumDetails} from "@/src/types/album";
+import type {
+  AlbumEditResult,
+  ArtworkPreview,
+  ArtworkPreviewSearchResult,
+  ArtworkRefreshResult
+} from "@/src/hooks/useAlbumLibrary";
 import IconButton from "@/src/components/ui/IconButton";
 import tokens from "@/src/theme/tokens.json";
 
@@ -32,6 +37,7 @@ type libraryProps = {
   onRefreshArtwork: (albumId: string, force?: boolean) => Promise<ArtworkRefreshResult>;
   onPreviewArtwork: (albumId: string) => Promise<ArtworkPreviewSearchResult>;
   onApplyArtworkPreview: (preview: ArtworkPreview) => Promise<ArtworkRefreshResult>;
+  onUpdateAlbumDetails: (albumId: string, details: AlbumDetails) => Promise<AlbumEditResult>;
 }
 
 export default function ShowLibrary({
@@ -46,7 +52,8 @@ export default function ShowLibrary({
   onRefreshArtwork,
   onPreviewArtwork,
   onApplyArtworkPreview,
-  }: libraryProps) {
+  onUpdateAlbumDetails,
+}: libraryProps) {
   const [selected, setSelected] = useState<Album | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const itemSize = ((Dimensions.get("window").width) - 48) / 3;
@@ -282,6 +289,7 @@ export default function ShowLibrary({
             onRefreshArtwork={onRefreshArtwork}
             onPreviewArtwork={onPreviewArtwork}
             onApplyArtworkPreview={onApplyArtworkPreview}
+            onUpdateAlbumDetails={onUpdateAlbumDetails}
           />
         </View>
       </LinearGradient>

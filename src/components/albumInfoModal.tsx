@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import {LinearGradient} from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
-import type {Album} from "@/src/types/album";
+import type {Album, AlbumDetails} from "@/src/types/album";
 import {parseTrack} from "@/src/utils/tracks";
 import {Image as ExpoImage} from "expo-image";
 import AlbumCoverFlip from "@/src/components/AlbumCoverFlip";
@@ -23,9 +23,15 @@ import Reanimated, {
   useSharedValue,
 } from "react-native-reanimated";
 import type { PagerViewProps } from "react-native-pager-view";
-import type {ArtworkPreview, ArtworkPreviewSearchResult, ArtworkRefreshResult} from "@/src/hooks/useAlbumLibrary";
+import type {
+  AlbumEditResult,
+  ArtworkPreview,
+  ArtworkPreviewSearchResult,
+  ArtworkRefreshResult
+} from "@/src/hooks/useAlbumLibrary";
 import { Ionicons } from "@expo/vector-icons";
 import ArtworkPreviewModal from "@/src/components/ArtworkPreviewModal";
+import EditAlbumDetailsPanel from "@/src/components/EditAlbumDetailsPanel";
 
 type AndroidColors = {
   average?: string;
@@ -50,6 +56,7 @@ interface Props {
   onRefreshArtwork: (albumId: string, force?: boolean) => Promise<ArtworkRefreshResult>;
   onPreviewArtwork: (albumId: string) => Promise<ArtworkPreviewSearchResult>;
   onApplyArtworkPreview: (preview: ArtworkPreview) => Promise<ArtworkRefreshResult>;
+  onUpdateAlbumDetails: (albumId: string, details: AlbumDetails) => Promise<AlbumEditResult>;
 }
 
 const { width: screenWidth} = Dimensions.get("window");
@@ -68,6 +75,7 @@ export default function AlbumInfoModal({
   onRefreshArtwork,
   onPreviewArtwork,
   onApplyArtworkPreview,
+  onUpdateAlbumDetails
 }: Props) {
   const [colors, setColors] = useState<AndroidColors | null>(null)
   const [top, setTop] = useState<string>("#1e293b")
@@ -79,8 +87,11 @@ export default function AlbumInfoModal({
   const [artworkPreview, setArtworkPreview] = useState<ArtworkPreview | null>(null);
   const [searchingArtwork, setSearchingArtwork] = useState(false);
   const [applyingArtwork, setApplyingArtwork] = useState(false);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [savingDetails, setSavingDetails ] = useState(false);
 
   const previewRequestId = useRef(0);
+  const savingDetailsRef = useRef(false);
 
   const albumIdRef = useRef(album?.$id);
   albumIdRef.current = album?.$id;
@@ -92,8 +103,8 @@ export default function AlbumInfoModal({
     previewRequestId.current += 1;
     setArtworkPreview(null);
     setSearchingArtwork(false);
+    setEditingDetails(false);
   }, [visible, album?.$id]);
-
 
   const pagerRef = useRef<PagerView>(null);
 
@@ -111,6 +122,37 @@ export default function AlbumInfoModal({
   const showLoadedBack = currentPage === 1 && Boolean(backCoverUrl) && loadedBackUrl === backCoverUrl;
 
   const isBackReady = Boolean(backCoverUrl) && loadedBackUrl === backCoverUrl;
+
+  const handleSaveDetails = async (details: AlbumDetails): Promise<AlbumEditResult> => {
+    if (!album?.$id || !visibleRef.current) return "skipped";
+
+    if (savingDetailsRef.current || searchingArtwork || applyingArtwork) return "busy";
+
+    const albumId = album.$id;
+
+    savingDetailsRef.current = true;
+    setSavingDetails(true);
+
+    try {
+      const result = await onUpdateAlbumDetails(albumId, details);
+
+      if ((result === "updated" || result === "unchanged") && visibleRef.current && albumIdRef.current === albumId) {
+        setEditingDetails(false);
+
+        if (result === "updated") {
+          void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+      }
+
+      return result;
+    } catch (error) {
+      console.error("[ALBUM:EDIT:FAILED]", error);
+      return "failed";
+    } finally {
+      savingDetailsRef.current = false;
+      setSavingDetails(false);
+    }
+  };
 
   const onPagerScroll = useEvent<{position: number; offset: number;}>(
     (event) => {
@@ -356,10 +398,15 @@ export default function AlbumInfoModal({
   };
 
   const handleModalClose = () => {
-    if (applyingArtwork) return;
+    if (applyingArtwork || savingDetailsRef.current) return;
 
     if (artworkPreview) {
       setArtworkPreview(null);
+      return;
+    }
+
+    if (editingDetails){
+      setEditingDetails(false);
       return;
     }
 
@@ -525,13 +572,59 @@ export default function AlbumInfoModal({
                   <Text style={[styles.title, {color: textColor}]}>
                     Title: {album.title}
                   </Text>
-                  <Text style={[styles.artist, {color: textColor}]}>
-                    Artist: {album.artist}
-                  </Text>
-                  <View style={styles.metaRow}>
-                    <Text style={[styles.metaLabel, {color: textColor}]}>
-                      Sides: {album.sides}
-                    </Text>
+                  <View
+                    style={[
+                      styles.metaRow,
+                      {
+                        alignItems: "center",
+                        flexWrap: "wrap",
+                        gap: 10,
+                      },
+                    ]}
+                  >
+                    <View className="pr-3">
+                      <Text style={[styles.artist, {color: textColor}]}>
+                        Artist: {album.artist}
+                      </Text>
+                      <Text style={[styles.metaLabel, {color: textColor}]}>
+                        Sides: {album.sides}
+                      </Text>
+                    </View>
+                    {editGenres && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit album details"
+                        disabled={!album.$id || searchingArtwork || applyingArtwork || savingDetails}
+                        onPress={() => {
+                          void Haptics.selectionAsync();
+                          setShowQueueOptions(false);
+                          setEditGenres(false);
+                          setEditingDetails(true);
+                        }}
+                        style={{
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 6,
+                          backgroundColor: invert(bottom),
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          borderRadius: 16,
+                        }}
+                      >
+                        <Ionicons
+                          name="pencil-outline"
+                          size={14}
+                          color={bottom}
+                        />
+                        <Text
+                          style={{
+                            color: bottom,
+                            fontSize: 12,
+                            fontWeight: "600",
+                          }}
+                        >Edit details</Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
 
@@ -787,6 +880,17 @@ export default function AlbumInfoModal({
             </LinearGradient>
           </Animated.View>
         </View>
+        {editingDetails && (
+          <EditAlbumDetailsPanel
+            key={album.$id}
+            album={album}
+            saving={savingDetails}
+            onCancel={() => {
+              if (!savingDetailsRef.current) setEditingDetails(false);
+            }}
+            onSave={handleSaveDetails}
+          />
+        )}
         <ArtworkPreviewModal
           preview={artworkPreview}
           saving={applyingArtwork}

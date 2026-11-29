@@ -19,3 +19,5 @@ export interface DeckEntry {
 export type ShuffleMode = "albums" | "sides";
 
 export type NewAlbumData = Pick<Album, "title" | "artist" | "sides" | "genres" >;
+
+export type AlbumDetails = Pick<Album, "title" | "artist" | "sides">;

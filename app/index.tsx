@@ -39,6 +39,7 @@ export default function Index() {
     runArtworkMigration,
     previewAlbumArtwork,
     applyArtworkPreview,
+    updateAlbumDetails,
   } = useAlbumLibrary(owner);
 
   const {
@@ -274,6 +275,7 @@ export default function Index() {
             onRefreshArtwork={refreshAlbumArtwork}
             onPreviewArtwork={previewAlbumArtwork}
             onApplyArtworkPreview={applyArtworkPreview}
+            onUpdateAlbumDetails={updateAlbumDetails}
           />
         </View>
       </LinearGradient>

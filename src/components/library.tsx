@@ -15,6 +15,10 @@ import AlbumGridItem from "@/src/components/albumGridItem";
 import {Ionicons} from "@expo/vector-icons";
 import type {Album} from "@/src/types/album";
 import type {ArtworkPreview, ArtworkPreviewSearchResult, ArtworkRefreshResult} from "@/src/hooks/useAlbumLibrary";
+import IconButton from "@/src/components/ui/IconButton";
+import tokens from "@/src/theme/tokens.json";
+
+const { colors } = tokens;
 
 type libraryProps = {
   albums: Album[],
@@ -115,7 +119,7 @@ export default function ShowLibrary({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <LinearGradient
-        colors={["#1e293b", "#0f172a"]} // slate/dark blue
+        colors={[colors.backgroundTop, colors.backgroundBottom]}
         start={[0, 0]}
         end={[0, 1]}
         style={{ flex: 1 }}
@@ -124,24 +128,15 @@ export default function ShowLibrary({
           <View className="px-4 pb-1">
             <View className="mb-5 flex-row items-center justify-between">
               <View className="flex-1 pr-3">
-                <Text className="text-2xl font-bold text-slate-100">Your library</Text>
-                <Text className="mt-1 text-sm text-slate-400">Browse your vinyl collection</Text>
+                <Text className="text-dj-heading-lg font-bold text-dj-text">Your library</Text>
+                <Text className="mt-1 text-dj-support text-dj-muted">Browse your vinyl collection</Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
+              <IconButton
+                name="close"
+                shape="circle"
                 accessibilityLabel="Close library"
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  onClose();
-                }}
-                className="h-10 w-10 items-center justify-center rounded-full bg-slate-700"
-              >
-                <Ionicons
-                  name="close"
-                  size={23}
-                  color="#F1F5F9"
-                />
-              </Pressable>
+                onPress={onClose}
+              />
             </View>
             <View className="flex-row items-center rounded-2xl border border-slate-600 bg-slate-800 px-4 py-2">
               <Ionicons
@@ -199,7 +194,7 @@ export default function ShowLibrary({
               numColumns={3}
               contentContainerStyle={{
                 paddingHorizontal: 12,
-                paddingBottom: 32,
+                paddingBottom: 45,
                 paddingTop: 32,
                 flexGrow: 1,
               }}

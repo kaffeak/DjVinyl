@@ -13,6 +13,10 @@ import {GestureHandlerRootView} from "react-native-gesture-handler";
 import AddAlbumModal from "@/src/components/AddAlbumModal";
 import { useAlbumLibrary} from "@/src/hooks/useAlbumLibrary";
 import { useAlbumDeck} from "@/src/hooks/useAlbumDeck";
+import IconButton from "@/src/components/ui/IconButton";
+import tokens from "@/src/theme/tokens.json";
+
+const { colors } = tokens;
 
 const LAST_LIBRARY_KEY = "lastLibrary";
 const RUN_ARTWORK_MIGRATION = false;
@@ -124,7 +128,7 @@ export default function Index() {
   return (
     <GestureHandlerRootView>
       <LinearGradient
-        colors={["#1e293b", "#0f172a"]} // slate/dark blue
+        colors={[colors.backgroundTop, colors.backgroundBottom]} // slate/dark blue
         start={[0, 0]}
         end={[0, 1]}
         style={{ flex: 1 }}
@@ -132,21 +136,11 @@ export default function Index() {
         <View className="flex-1 mt-6">
           <View className="mt-6 px-5">
             <View className="flex-row items-center justify-between">
-              <Pressable
-                accessibilityRole="button"
+              <IconButton
+                name="library-outline"
                 accessibilityLabel="Open album library"
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setLibrary(true);
-                }}
-                className="w-11 h-11 rounded-xl bg-white/10 items-center justify-center"
-              >
-                <Ionicons
-                  name="library-outline"
-                  size={24}
-                  color="#F1F5F9"
-                />
-              </Pressable>
+                onPress={() => setLibrary(true)}
+              />
               <Text
                 style={{
                   color: "#F1F5F9",
@@ -157,21 +151,11 @@ export default function Index() {
               >
                 DJVINYL
               </Text>
-              <Pressable
-                accessibilityRole="button"
+              <IconButton
+                name="settings-outline"
                 accessibilityLabel="Open settings"
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  setSettingsMenu(true);
-                }}
-                className="w-11 h-11 rounded-xl bg-white/10 items-center justify-center"
-              >
-                <Ionicons
-                  name="settings-outline"
-                  size={24}
-                  color="#F1F5F9"
-                />
-              </Pressable>
+                onPress={() => setSettingsMenu(true)}
+              />
             </View>
             <View className="items-center mt-5">
               <Pressable

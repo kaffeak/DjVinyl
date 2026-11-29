@@ -2,6 +2,7 @@ import {Modal, Pressable, ScrollView, Switch, Text, View} from "react-native";
 import {LinearGradient} from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import {Ionicons} from "@expo/vector-icons";
+import IconButton from "@/src/components/ui/IconButton";
 
 type SettingsModalProps={
     visible: boolean;
@@ -44,24 +45,15 @@ export default function SettingsModal({
           >
             <View className="flex-row items-center justify-between border-b border-slate-700 px-5 py-4">
               <View>
-                <Text className="text-xl font-bold text-slate-100">Shuffle settings</Text>
-                <Text className="mt-1 text-xs text-slate-400">Customize your listening experience</Text>
+                <Text className="text-dj-heading-md font-bold text-dj-text">Shuffle settings</Text>
+                <Text className="mt-1 text-dj-caption text-dj-muted">Customize your listening experience</Text>
               </View>
-              <Pressable
-                accessibilityRole="button"
+              <IconButton
+                name="close"
+                shape="circle"
                 accessibilityLabel="Close settings"
-                onPress={() => {
-                  void Haptics.selectionAsync();
-                  onClose();
-                }}
-                className="h-10 w-10 items-center justify-center rounded-full bg-slate-700"
-              >
-                <Ionicons
-                  name="close"
-                  size={23}
-                  color="#F1F5F9"
-                />
-              </Pressable>
+                onPress={onClose}
+              />
             </View>
             <ScrollView
               style={{ flexGrow: 0, flexShrink: 1,}}

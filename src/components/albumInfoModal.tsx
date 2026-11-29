@@ -16,7 +16,6 @@ import {LinearGradient} from "expo-linear-gradient";
 import * as Haptics from "expo-haptics";
 import type {Album} from "@/src/types/album";
 import {parseTrack} from "@/src/utils/tracks";
-import {getDisplayedCoverUrl} from "@/src/utils/albumArtwork";
 import {Image as ExpoImage} from "expo-image";
 import AlbumCoverFlip from "@/src/components/AlbumCoverFlip";
 import Reanimated, {
@@ -77,7 +76,6 @@ export default function AlbumInfoModal({
   const anim = useRef(new Animated.Value(0)).current;
   const [currentPage, setCurrentPage] = useState(0);
   const [loadedBackUrl, setLoadedBackUrl] = useState<string | null>(null);
-  const [refreshingAlbumId, setRefreshingAlbumId] = useState<string | null>(null);
   const [artworkPreview, setArtworkPreview] = useState<ArtworkPreview | null>(null);
   const [searchingArtwork, setSearchingArtwork] = useState(false);
   const [applyingArtwork, setApplyingArtwork] = useState(false);
@@ -96,7 +94,6 @@ export default function AlbumInfoModal({
     setSearchingArtwork(false);
   }, [visible, album?.$id]);
 
-  const isRefreshingArtwork = refreshingAlbumId !== null;
 
   const pagerRef = useRef<PagerView>(null);
 
@@ -482,19 +479,21 @@ export default function AlbumInfoModal({
                     onPress={() => {void handleRefindArtwork()}}
                     style={[
                       styles.refindArtworkButton,
-                      isRefreshingArtwork && { opacity: 0.7 },
+                      ( searchingArtwork || applyingArtwork) && {
+                        opacity: 0.7,
+                      }
                     ]}
                   >
                     {searchingArtwork ? (
                       <ActivityIndicator
                         size="small"
-                        color="fff"
+                        color="#FFFFFF"
                       />
                     ) : (
                       <Ionicons
                         name="refresh"
                         size={18}
-                        color="#fff"
+                        color="#FFFFFF"
                       />
                     )}
                     <Text style={styles.refindArtworkText}>

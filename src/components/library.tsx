@@ -106,6 +106,11 @@ export default function ShowLibrary({
     setSelected(album);
   }, []);
 
+  const isSearching = searchTerm.trim().length > 0;
+
+  const emptyTitle = isSearching ? "No matching albums" : selectedGenres.length > 0 ? "No albums with these genres" : "Your library is empty";
+
+  const emptyDescription = isSearching ? "Try searching for another album or title" : selectedGenres.length > 0 ? "Your selected genre filters exlude all albums. Change them in the settings." : "Add your first album from the main screen to get started."
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -116,45 +121,156 @@ export default function ShowLibrary({
         style={{ flex: 1 }}
       >
         <View className="flex-1 mt-12">
-          <View className="flex-row items-center border-2 border-gray-300 rounded-full py-1 mb-4 mx-4 px-5">
-            <TextInput
-            value={searchTerm}
-          onChangeText={setSearchTerm}
-          placeholder="Search for albums or artists"
-          placeholderTextColor="#9CA3AF"
-          className="flex-1 text-white text-base"
-        />
-        {searchTerm === "" ? (
-          <Ionicons name="search-outline" size={22} color="#9CA3AF"/>
-        ) : (
-          <Pressable onPress={() => {
-            Haptics.selectionAsync();
-            setSearchTerm("");
-          }}>
-            <Ionicons name="close-outline" size={22} color="#EF4444"/>
-          </Pressable>
-        )}
-      </View>
-          <FlatList
-            data={filteredAlbums}
-            keyExtractor={(item) => `${item.artist}-${item.title}`}
-            numColumns={3}
-            contentContainerStyle={{ paddingBottom: 120, paddingHorizontal: 12}}
-            columnWrapperStyle={{ justifyContent: "flex-start"}}
-            initialNumToRender={12}
-            maxToRenderPerBatch={12}
-            windowSize={7}
-            removeClippedSubviews={true}
-            renderItem={({item, index}) => (
-              <AlbumGridItem
-                album={item}
-                itemSize={itemSize}
-                onSelect={handleSelect}
-                index={index}
-                numColumns={3}
+          <View className="px-4 pb-1">
+            <View className="mb-5 flex-row items-center justify-between">
+              <View className="flex-1 pr-3">
+                <Text className="text-2xl font-bold text-slate-100">Your library</Text>
+                <Text className="mt-1 text-sm text-slate-400">Browse your vinyl collection</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close library"
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  onClose();
+                }}
+                className="h-10 w-10 items-center justify-center rounded-full bg-slate-700"
+              >
+                <Ionicons
+                  name="close"
+                  size={23}
+                  color="#F1F5F9"
+                />
+              </Pressable>
+            </View>
+            <View className="flex-row items-center rounded-2xl border border-slate-600 bg-slate-800 px-4 py-2">
+              <Ionicons
+                name="search-outline"
+                size={21}
+                color="#94A3B8"
               />
-            )}
-          />
+              <TextInput
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                placeholder="Search albums or artists..."
+                placeholderTextColor="#94A3B8"
+                autoCorrect={false}
+                returnKeyType="search"
+                className="ml-3 flex-1 py-1 text-base text-white"
+              />
+              {searchTerm.length > 0 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  hitSlop={10}
+                  onPress={() => {
+                    void Haptics.selectionAsync();
+                    setSearchTerm("");
+                  }}
+                >
+                  <Ionicons
+                    name="close-circle"
+                    size={21}
+                    color="#94A3B8"
+                  />
+                </Pressable>
+              )}
+            </View>
+            <View className="mt-3 flex-row items-center justify-between px-1">
+              <Text className="text-xs text-slate-400">
+                {filteredAlbums.length}{" "}{filteredAlbums.length === 1 ? "album" : "albums"} shown
+              </Text>
+              {selectedGenres.length > 0 && (
+                <View className="flex-row items-center">
+                  <Ionicons
+                    name="funnel-outline"
+                    size={13}
+                    color="#C4B5FD"
+                  />
+                  <Text className="ml-1 text-xs text-violet-300">Genre filters active</Text>
+                </View>
+              )}
+            </View>
+          </View>
+          <View style={{flex: 1, position: "relative"}}>
+            <FlatList
+              data={filteredAlbums}
+              keyExtractor={(item) => item.$id ?? `${item.artist.toLowerCase()}-${item.title.toLowerCase()}`}
+              numColumns={3}
+              contentContainerStyle={{
+                paddingHorizontal: 12,
+                paddingBottom: 32,
+                paddingTop: 32,
+                flexGrow: 1,
+              }}
+              columnWrapperStyle={{
+                justifyContent: "flex-start",
+              }}
+              initialNumToRender={12}
+              maxToRenderPerBatch={12}
+              windowSize={7}
+              removeClippedSubviews={true}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              renderItem={({item, index}) => (
+                <AlbumGridItem
+                  album={item}
+                  itemSize={itemSize}
+                  onSelect={handleSelect}
+                  index={index}
+                  numColumns={3}
+                />
+              )}
+              ListEmptyComponent={
+                <View className="flex-1 items-center justify-center px-6 py-16">
+                  <Ionicons
+                    name={isSearching ? "search-outline" : "albums-outline"}
+                    size={52}
+                    color="#647488"
+                  />
+                  <Text className="mt-5 text-center text-xl font-bold text-slate-100">{emptyTitle}</Text>
+                  <Text className="mt-3 text-center text-sm leading-5 text-slate-400">{emptyDescription}</Text>
+                  {isSearching && (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => {
+                        void Haptics.selectionAsync();
+                        setSearchTerm("");
+                      }}
+                      className="mt-6 rounded-full bg-violet-600 px-6 py-3"
+                    >
+                      <Text className="font-semibold text-white">Clear search</Text>
+                    </Pressable>
+                  )}
+                </View>
+              }
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={["#1A2638", "rgba(26,38,56,0)",]}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+              }}
+            />
+            <LinearGradient
+              pointerEvents="none"
+              colors={[
+                "rgba(15, 23, 42, 0)",
+                "#0F172A",
+              ]}
+              style={{
+                position: "absolute",
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: 48,
+              }}
+            />
+          </View>
           <AlbumInfoModal
             visible={!!selected}
             album={selected}
@@ -172,34 +288,8 @@ export default function ShowLibrary({
             onPreviewArtwork={onPreviewArtwork}
             onApplyArtworkPreview={onApplyArtworkPreview}
           />
-          <View className="absolute bottom-0 mb-16 left-0 right-0 items-center p-4 ">
-            <Pressable
-              onPress={() => {
-                Haptics.selectionAsync();
-                onClose()
-              }}
-              style={{
-                borderRadius: 999,
-                overflow: "hidden",
-                elevation: 4,
-              }}
-            >
-              <LinearGradient
-                colors={["#6B7280", "#4B5563"]}
-                style={{
-                  paddingVertical: 10,
-                  paddingHorizontal: 24,
-                }}
-              >
-                <Text style={{
-                  color: "white",
-                  fontWeight: "700",
-                }}>Close</Text>
-              </LinearGradient>
-            </Pressable>
-          </View>
         </View>
       </LinearGradient>
     </Modal>
-  )
+  );
 }

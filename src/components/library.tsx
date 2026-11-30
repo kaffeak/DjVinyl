@@ -31,7 +31,7 @@ type libraryProps = {
   queueMode: boolean;
   onClose: () => void;
   visible: boolean;
-  onUpdateAlbumGenres: (albumTitle: string, albumArtist: string, genres: string[]) => void;
+  onUpdateAlbumGenres: (albumId: string, genres: string[]) => void;
   onRemoveAlbumL: (album: Album) => void;
   queueAlbum: (album: Album) => void;
   onRefreshArtwork: (albumId: string, force?: boolean) => Promise<ArtworkRefreshResult>;
@@ -39,6 +39,9 @@ type libraryProps = {
   onApplyArtworkPreview: (preview: ArtworkPreview) => Promise<ArtworkRefreshResult>;
   onUpdateAlbumDetails: (albumId: string, details: AlbumDetails) => Promise<AlbumEditResult>;
 }
+
+type SortField = "artist" | "title";
+type SortDirection = "asc" | "desc";
 
 export default function ShowLibrary({
   albums,
@@ -56,29 +59,30 @@ export default function ShowLibrary({
 }: libraryProps) {
   const [selected, setSelected] = useState<Album | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState<SortField>("artist");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [sortMenuVisible, setSortMenuVisible] = useState(false);
   const itemSize = ((Dimensions.get("window").width) - 48) / 3;
 
-  const albumsWithFilteredGenres = albums.filter(item => selectedGenres.length > 0 ? item.genres.some(genre => selectedGenres.includes(genre)) : true)
-
-  const flattened: Album[] = Object.values(
-    albumsWithFilteredGenres.reduce<Record<string, Album>>((acc, a) => (acc[a.title.toLowerCase()] ??= a, acc), {})
-  );
-  const sortedAlbums = flattened.sort((a,b) => {
-    const artistCompare = a.artist.trim().localeCompare(b.artist.trim(), undefined, {
-      sensitivity: "base",
-    });
-    if (artistCompare !== 0) return artistCompare;
-    return a.title.trim().localeCompare(b.title.trim(), undefined, {
-    sensitivity: "base",
-    });
-  });
-
   const filteredAlbums = useMemo(() => {
-    return sortedAlbums.filter(item =>
-      item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.artist.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [searchTerm, sortedAlbums]);
+    const query = searchTerm.trim().toLocaleLowerCase("sv-SE");
+
+    const compareText = (a: string, b: string) => a.trim().localeCompare(b.trim(), "sv-SE", { sensitivity: "base", numeric: true, });
+
+    return albums.filter((album) => selectedGenres.length === 0 || album.genres.some((genre) => selectedGenres.includes(genre))).filter((album) => album.title.toLocaleLowerCase("sv-SE").includes(query) || album.artist.toLocaleLowerCase("sv-Se").includes(query)).sort((a, b) => {
+      const primary = compareText(a[sortBy], b[sortBy]);
+
+      const secondary = sortBy === "artist" ? compareText(a.title, b.title) : compareText(a.artist, b.artist);
+
+      const result = primary || secondary || compareText(a.$id ?? "", b.$id ?? "");
+
+      return sortDirection === "asc" ? result : -result;
+    });
+  }, [albums, selectedGenres, searchTerm, sortBy, sortDirection]);
+
+  useEffect(() => {
+    if (!visible) setSortMenuVisible(false);
+  }, [visible]);
 
   useEffect(() => {
     if (!selected?.$id) return;
@@ -132,7 +136,10 @@ export default function ShowLibrary({
         style={{ flex: 1 }}
       >
         <View className="flex-1 mt-12">
-          <View className="px-4 pb-1">
+          <View
+            className="px-4 pb-1"
+            style={{ zIndex: 10}}
+          >
             <View className="mb-5 flex-row items-center justify-between">
               <View className="flex-1 pr-3">
                 <Text className="text-dj-heading-lg font-bold text-dj-text">Your library</Text>
@@ -145,53 +152,120 @@ export default function ShowLibrary({
                 onPress={onClose}
               />
             </View>
-            <View className="flex-row items-center rounded-2xl border border-slate-600 bg-slate-800 px-4 py-2">
-              <Ionicons
-                name="search-outline"
-                size={21}
-                color="#94A3B8"
+            <View className="flex-row items-center gap-4">
+              <View className="min-w-0 flex-1 flex-row items-center rounded-2xl border border-slate-600 bg-slate-800 px-3 py-2">
+                <Ionicons
+                  name="search-outline"
+                  size={20}
+                  color="#94A3B8"
+                />
+                <TextInput
+                  value={searchTerm}
+                  onChangeText={setSearchTerm}
+                  onFocus={() => setSortMenuVisible(false)}
+                  placeholder="Search..."
+                  placeholderTextColor="#94A3B8"
+                  autoCorrect={false}
+                  returnKeyType="search"
+                  className="ml-3 flex-1 py-1 text-base text-white"
+                />
+                {searchTerm.length > 0 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                    hitSlop={8}
+                    onPress={() => {
+                      void Haptics.selectionAsync();
+                      setSearchTerm("");
+                    }}
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={20}
+                      color="#94A3B8"
+                    />
+                  </Pressable>
+                )}
+              </View>
+              <View style={{ position: "relative"}}>
+                <IconButton
+                  name="filter-outline"
+                  accessibilityLabel="Choose library sorting"
+                  onPress={() => setSortMenuVisible((prev) => !prev)}
+                />
+                {sortMenuVisible && (
+                  <View style={{
+                      position: "absolute",
+                      top: 52,
+                      right: 0,
+                      width: 190,
+                      zIndex: 30,
+                      elevation: 12,
+                      padding: 8,
+                      borderRadius: 14,
+                      borderWidth: 1,
+                      borderColor: colors.border,
+                      backgroundColor: colors.surface,
+                    }}
+                  >
+                    <Text className="mb-2 px-2 pt-1 text-xs font-semibold tracking-wider text-dj-muted">SORT BY</Text>
+                    {(["artist", "title"] as const).map((field) => {
+                      const selected = sortBy === field;
+
+                      return (
+                        <Pressable
+                          key={field}
+                          accessibilityRole="button"
+                          accessibilityLabel={field === "artist" ? "Sort by artist" : "Sort by album title"}
+                          accessibilityState={{ selected }}
+                          onPress={() => {
+                            void Haptics.selectionAsync();
+                            setSortBy(field);
+                            setSortMenuVisible(false);
+                          }}
+                          className={`flex-row items-center justify-between rounded-lg px-3 py-3 ${selected ? "bg-violet-700" : "bg-transparent"}`}
+                        >
+                          <Text className={`text-sm font-medium ${selected ? "text-white" : "text-slate-200"}`}>{field === "artist" ? "Artist" : "Album title" }</Text>
+                          {selected && (
+                            <Ionicons
+                              name="checkmark"
+                              size={18}
+                              color="#FFFFFF"
+                            />
+                          )}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+              <IconButton
+                name={sortDirection === "asc" ? "arrow-up" : "arrow-down"}
+                accessibilityLabel={sortDirection === "asc" ? "Sort ascending. Switch to descending" : "Sort descending. Switch to ascending"}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setSortDirection((prev) => prev === "asc" ? "desc" : "asc");
+                  setSortMenuVisible(false);
+                }}
               />
-              <TextInput
-                value={searchTerm}
-                onChangeText={setSearchTerm}
-                placeholder="Search albums or artists..."
-                placeholderTextColor="#94A3B8"
-                autoCorrect={false}
-                returnKeyType="search"
-                className="ml-3 flex-1 py-1 text-base text-white"
-              />
-              {searchTerm.length > 0 && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                  hitSlop={10}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    setSearchTerm("");
-                  }}
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={21}
-                    color="#94A3B8"
-                  />
-                </Pressable>
-              )}
             </View>
             <View className="mt-3 flex-row items-center justify-between px-1">
               <Text className="text-xs text-slate-400">
                 {filteredAlbums.length}{" "}{filteredAlbums.length === 1 ? "album" : "albums"} shown
               </Text>
-              {selectedGenres.length > 0 && (
-                <View className="flex-row items-center">
-                  <Ionicons
-                    name="funnel-outline"
-                    size={13}
-                    color="#C4B5FD"
-                  />
-                  <Text className="ml-1 text-xs text-violet-300">Genre filters active</Text>
-                </View>
-              )}
+              <View className="flex-row gap-4">
+                {selectedGenres.length > 0 && (
+                  <View className="flex-row items-center">
+                    <Ionicons
+                      name="funnel-outline"
+                      size={13}
+                      color="#C4B5FD"
+                    />
+                    <Text className="ml-1 text-xs text-violet-300">Genre filters active</Text>
+                  </View>
+                )}
+                <Text className="text-xs text-slate-400">{sortBy === "artist" ? "Artist" : "Album title"}{" · "}{sortDirection === "asc" ? "Ascending" : "Descending"} </Text>
+              </View>
             </View>
           </View>
           <View style={{flex: 1, position: "relative"}}>
@@ -272,6 +346,21 @@ export default function ShowLibrary({
                 height: 48,
               }}
             />
+            {sortMenuVisible && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close sorting menu"
+                onPress={() => setSortMenuVisible(false)}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  zIndex: 2,
+                }}
+              />
+            )}
           </View>
           <AlbumInfoModal
             visible={!!selected}
@@ -279,8 +368,8 @@ export default function ShowLibrary({
             queueMode={queueMode}
             onClose={() => setSelected(null)}
             onUpdateGenres={(newGenres) => {
-              if(!selected) return;
-              onUpdateAlbumGenres(selected.title, selected.artist, newGenres);
+              if(!selected?.$id) return;
+              onUpdateAlbumGenres(selected.$id, newGenres);
             }}
             onRemoveAlbum={(album) => {
               confirmRemoveAlbum(album);

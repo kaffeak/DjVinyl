@@ -623,21 +623,27 @@ export function useAlbumLibrary(owner: string){
     }
   }, [owner, loadedLibraryId]);
 
-  const updateGenres = async (albumTitle: string, albumArtist: string, newGenres: string[]) => {
-    const album = albums.find((a) => a.title === albumTitle && a.artist === albumArtist);
+  const updateGenres = async (albumId: string, newGenres: string[]): Promise<void> => {
+    if (!owner || loadedLibraryId !== owner || activeLibraryRef.current !== owner) return;
 
-    if (!album || !owner) return;
+    const album = albumsRef.current.find((item) => item.$id === albumId);
+
+    if (!album) return;
 
     const libraryId = owner;
 
     try {
-      await updateAlbum(libraryId, album.$id, { genres: newGenres,});
+      await updateAlbum(libraryId, albumId, { genres: newGenres });
 
       if (activeLibraryRef.current === libraryId) {
-        setAlbums((prev) => prev.map((item) => item.$id === album.$id ? {...item, genres: newGenres} : item));
+        setAlbums((prev) => prev.map((item) => item.$id === albumId ? {...item, genres: newGenres } : item));
       }
     } catch (error) {
-      console.error("Failed to update genres: ", error);
+      console.error(
+        "[ALBUM:GENRES:UPDATE_FAILED]",
+        albumId,
+        error
+      );
     }
   };
 

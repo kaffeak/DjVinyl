@@ -250,7 +250,7 @@ describe("useAlbumLibrary", () => {
     });
 
     await act(async () => {
-      await result.current.updateGenres("Album One", "Artist One", ["jazz", "funk"]);
+      await result.current.updateGenres("album-1", ["jazz", "funk"]);
     });
 
     expect(updateAlbum).toHaveBeenCalledWith("library-A", "album-1", {genres: ["jazz", "funk"]});

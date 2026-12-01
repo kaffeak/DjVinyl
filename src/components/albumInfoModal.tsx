@@ -650,10 +650,11 @@ export default function AlbumInfoModal({
                   <View
                     style={{
                       position: "absolute",
+                      top: 48,
                       right: 0,
-                      zIndex: 3,
-                      marginTop: 8,
-                      backgroundColor: "rgba(0,0,0,0.3)",
+                      zIndex: 10,
+                      elevation: 10,
+                      backgroundColor: "rgba(0,0,0,0.5)",
                       borderRadius: 12,
                       padding: 8,
                       gap: 6,

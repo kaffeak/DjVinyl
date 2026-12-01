@@ -262,6 +262,7 @@ export default function Index() {
             selectedGenres={selectedGenres}
             toggleGenre={toggleGenre}
             allGenres={allGenres}
+            cards={cards}
           />
           <ShowLibrary
             visible={library}

@@ -64,21 +64,32 @@ export default function ShowLibrary({
   const [sortMenuVisible, setSortMenuVisible] = useState(false);
   const itemSize = ((Dimensions.get("window").width) - 48) / 3;
 
-  const filteredAlbums = useMemo(() => {
-    const query = searchTerm.trim().toLocaleLowerCase("sv-SE");
+  const sortedAlbums = useMemo(() => {
+    const collator = new Intl.Collator("sv-SE", { sensitivity: "base", numeric: true });
 
-    const compareText = (a: string, b: string) => a.trim().localeCompare(b.trim(), "sv-SE", { sensitivity: "base", numeric: true, });
+    return [...albums].sort((a, b) => {
+      const primary = collator.compare(a[sortBy].trim(), b[sortBy].trim());
 
-    return albums.filter((album) => selectedGenres.length === 0 || album.genres.some((genre) => selectedGenres.includes(genre))).filter((album) => album.title.toLocaleLowerCase("sv-SE").includes(query) || album.artist.toLocaleLowerCase("sv-Se").includes(query)).sort((a, b) => {
-      const primary = compareText(a[sortBy], b[sortBy]);
+      const secondary = sortBy === "artist" ? collator.compare(a.title.trim(), b.title.trim()) : collator.compare(a.artist.trim(), b.artist.trim());
 
-      const secondary = sortBy === "artist" ? compareText(a.title, b.title) : compareText(a.artist, b.artist);
-
-      const result = primary || secondary || compareText(a.$id ?? "", b.$id ?? "");
+      const result = primary || secondary || collator.compare(a.$id ?? "", b.$id ?? "");
 
       return sortDirection === "asc" ? result : -result;
     });
-  }, [albums, selectedGenres, searchTerm, sortBy, sortDirection]);
+  }, [albums, sortBy, sortDirection]);
+
+  const filteredAlbums = useMemo(() => {
+    const query = searchTerm.trim().toLocaleLowerCase("sv-SE");
+
+    return sortedAlbums.filter((album) => {
+      const matchesGenre = selectedGenres.length === 0 || album.genres.some((genre) => selectedGenres.includes(genre));
+
+      if (!matchesGenre) return false;
+      if (!query) return true;
+
+      return (album.title.toLocaleLowerCase("sv-SE").includes(query) || album.artist.toLocaleLowerCase("sv-SE").includes(query));
+    });
+  }, [sortedAlbums, selectedGenres, searchTerm]);
 
   useEffect(() => {
     if (!visible) setSortMenuVisible(false);

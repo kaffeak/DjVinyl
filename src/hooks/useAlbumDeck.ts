@@ -1,7 +1,8 @@
 import {Album, DeckEntry, ShuffleMode} from "@/src/types/album";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {shuffleArray} from "@/src/utils/albums";
+import {shuffleAvoidingConsecutiveAlbums} from "@/src/utils/albums";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useRecentAlbumHistory, RECENT_ALBUM_LIMIT } from "@/src/hooks/useRecentAlbumHistory";
 
 const LAST_QUEUE = "lastQueue";
 const makeLegacyKey = (album: Album) => `${album.title.trim().toLowerCase()}|${album.artist.trim().toLowerCase()}`;
@@ -33,16 +34,28 @@ export function useAlbumDeck({
   owner,
   loadedLibraryId,
 }: Props) {
+  const {recentAlbumIds, isHistoryLoaded, recordViewedAlbum,} = useRecentAlbumHistory(owner);
+
   const [entries, setEntries] = useState<DeckEntry[]>([]);
   const [queueMode, setQueueMode] = useState(false);
   const [shuffleMode, setShuffleMode] = useState<ShuffleMode>("albums");
   const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
 
+  const queueRestoreInProgress = useRef(false);
   const nextEntryNumber = useRef(0);
   const lastConfig = useRef<string | null>(null);
   const queueLoadVersion = useRef(0);
   const currentOwner = useRef(owner);
   currentOwner.current = owner;
+  const recentAlbumIdsRef = useRef(recentAlbumIds);
+
+  useEffect(() => {
+    recentAlbumIdsRef.current = recentAlbumIds;
+  }, [recentAlbumIds]);
+
+  useEffect(() => {
+    lastDisplayedAlbumId.current = undefined;
+  }, [owner]);
 
   const isLibraryReady = owner !== "" && loadedLibraryId === owner;
 
@@ -85,15 +98,25 @@ export function useAlbumDeck({
   }, [deckStructureKey, selectedGenres, shuffleMode]);
 
   const createShuffledDeck = useCallback((): DeckEntry[] => {
-    return shuffleArray(candidates).map(createEntry);
+    const shuffled = shuffleAvoidingConsecutiveAlbums(candidates, {
+      previousAlbumId: lastDisplayedAlbumId.current,
+      recentAlbumIds: recentAlbumIdsRef.current,
+      recentHistorySize: RECENT_ALBUM_LIMIT,
+    });
+
+    return shuffled.map(createEntry);
   }, [candidates, createEntry]);
 
   const nextCard = useCallback(() => {
-    setEntries((prev) => prev.length > 0 ? prev.slice(1) : prev);
+    if (queueRestoreInProgress.current) return;
+
+    setEntries((prev) =>
+      prev.length > 0 ? prev.slice(1) : prev
+    );
   }, []);
 
   const removeEntry = useCallback((entryId: string) => {
-    if (!isLibraryReady) return;
+    if (!isLibraryReady || queueRestoreInProgress.current) return;
 
     setEntries((prev) => {
       const index = prev.findIndex((entry) => entry.entryId === entryId);
@@ -105,7 +128,7 @@ export function useAlbumDeck({
   }, [isLibraryReady]);
 
   const reorderUpcomingEntries = useCallback((orderedEntryIds: string[]) => {
-    if (!isLibraryReady) return;
+    if (!isLibraryReady || queueRestoreInProgress.current) return;
 
     setEntries((prev) => {
       if (prev.length < 3) return prev;
@@ -150,6 +173,8 @@ export function useAlbumDeck({
       return;
     }
 
+    if (!isHistoryLoaded) return;
+
     const configurationChanged = lastConfig.current !== configKey;
     const deckIsEmpty = entries.length === 0 && candidates.length > 0;
 
@@ -157,11 +182,22 @@ export function useAlbumDeck({
       lastConfig.current = configKey;
       setEntries(createShuffledDeck());
     }
-  }, [isLibraryReady, queueMode, configKey, entries.length, candidates.length, createShuffledDeck]);
+  }, [isLibraryReady, queueMode, configKey, entries.length, candidates.length, createShuffledDeck, isHistoryLoaded]);
+
+
+
+  const lastDisplayedAlbumId = useRef<string | undefined>(undefined);
 
   const queueAlbum = useCallback(
     (album: Album) => {
-      if (!queueMode || !album.$id) return;
+      if (
+        !queueMode ||
+        !isLibraryReady ||
+        queueRestoreInProgress.current ||
+        !album.$id
+      ) {
+        return;
+      }
 
       setEntries((prev) => [
         ...prev,
@@ -170,7 +206,10 @@ export function useAlbumDeck({
           sideLetter: album.sideLetter,
         }),
       ]);
-    }, [queueMode, createEntry]);
+    },
+    [queueMode, isLibraryReady, createEntry]
+  );
+
 
 
   const toggleQueueMode = async (current: boolean) => {
@@ -179,7 +218,14 @@ export function useAlbumDeck({
     const storageKey = LAST_QUEUE + owner;
 
     if (current) {
+      const wasRestoring = queueRestoreInProgress.current;
+
       queueLoadVersion.current++;
+
+      queueRestoreInProgress.current = false;
+      setQueueMode(false);
+
+      if (wasRestoring) return;
 
       const savedEntries: QueueEntry[] = entries.map(
         ({ albumId, sideLetter }) => ({
@@ -203,6 +249,8 @@ export function useAlbumDeck({
     }
 
     const version = ++queueLoadVersion.current;
+
+    queueRestoreInProgress.current = true;
 
     setQueueMode(true);
     setEntries([]);
@@ -276,10 +324,14 @@ export function useAlbumDeck({
       if (queueLoadVersion.current === version) {
         setEntries([]);
       }
+    } finally {
+      if (queueLoadVersion.current === version) queueRestoreInProgress.current = false;
     }
   };
 
   const clearQueue = useCallback(() => {
+    if (queueRestoreInProgress.current) return;
+
     setEntries([]);
   }, []);
 
@@ -300,6 +352,20 @@ export function useAlbumDeck({
       }];
     });
   }, [entries, albums]);
+
+  useEffect(() => {
+    if (!isLibraryReady || !isHistoryLoaded) return;
+
+    const currentAlbumId = cards[0]?.album.$id;
+
+    if (!currentAlbumId) return;
+
+    if (lastDisplayedAlbumId.current === currentAlbumId) return;
+
+    lastDisplayedAlbumId.current = currentAlbumId;
+
+    recordViewedAlbum(currentAlbumId);
+  }, [cards, isLibraryReady, isHistoryLoaded, recordViewedAlbum]);
 
   const toggleGenre = useCallback((genre: string) => {
     setSelectedGenres((prev) => prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]);

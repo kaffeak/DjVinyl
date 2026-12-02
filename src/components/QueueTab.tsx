@@ -159,7 +159,7 @@ export default function QueueTab({ cards, queueMode, onRemoveEntry, onReorderUpc
         }}
         autoscrollSpeed={80}
         style={{ flex: 1, minHeight: 0 }}
-        scrollEnabled={queueMode || isDragging}
+        scrollEnabled={true}
         showsVerticalScrollIndicator={queueMode}
         contentContainerStyle={{
           paddingHorizontal: 20,

@@ -147,6 +147,7 @@ const AlbumCards = ({ cards, queueMode, onNext, onClearQueue, albumCount, hasAct
           style={{
             marginTop: 24,
             paddingVertical: 10,
+            paddingHorizontal: 10,
             backgroundColor: "#ef4444",
             borderRadius: 999,
           }}

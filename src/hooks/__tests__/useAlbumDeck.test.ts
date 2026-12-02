@@ -351,5 +351,92 @@ describe("useAlbumDeck", () => {
       ])
     );
   });
+  test("removes only the selected upcoming entry", async () => {
+    const { result } = await renderHook(() =>
+      useAlbumDeck(defaultProps)
+    );
+
+    const originalIds = result.current.cards.map(
+      (card) => card.entryId
+    );
+
+    expect(originalIds).toHaveLength(3);
+
+    // Attempting to remove the current album should do nothing.
+    await act(async () => {
+      result.current.removeEntry(originalIds[0]);
+    });
+
+    expect(
+      result.current.cards.map((card) => card.entryId)
+    ).toEqual(originalIds);
+
+    // Removing the second entry should remove only that entry.
+    await act(async () => {
+      result.current.removeEntry(originalIds[1]);
+    });
+
+    expect(
+      result.current.cards.map((card) => card.entryId)
+    ).toEqual([originalIds[0], originalIds[2]]);
+  });
+  test("reorders upcoming entries without moving the current album", async () => {
+    const { result } = await renderHook(() =>
+      useAlbumDeck(defaultProps)
+    );
+
+    const originalIds = result.current.cards.map(
+      (card) => card.entryId
+    );
+
+    expect(originalIds).toHaveLength(3);
+
+    await act(async () => {
+      result.current.reorderUpcomingEntries([
+        originalIds[2],
+        originalIds[1],
+      ]);
+    });
+
+    expect(
+      result.current.cards.map((card) => card.entryId)
+    ).toEqual([
+      originalIds[0],
+      originalIds[2],
+      originalIds[1],
+    ]);
+  });
+
+  test("rejects reorder requests with missing or duplicate entries", async () => {
+    const { result } = await renderHook(() =>
+      useAlbumDeck(defaultProps)
+    );
+
+    const originalIds = result.current.cards.map(
+      (card) => card.entryId
+    );
+
+    await act(async () => {
+      result.current.reorderUpcomingEntries([
+        originalIds[1],
+        originalIds[1],
+      ]);
+    });
+
+    expect(
+      result.current.cards.map((card) => card.entryId)
+    ).toEqual(originalIds);
+
+    await act(async () => {
+      result.current.reorderUpcomingEntries([
+        originalIds[0],
+        originalIds[2],
+      ]);
+    });
+
+    expect(
+      result.current.cards.map((card) => card.entryId)
+    ).toEqual(originalIds);
+  });
 });
 

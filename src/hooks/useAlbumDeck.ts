@@ -92,6 +92,45 @@ export function useAlbumDeck({
     setEntries((prev) => prev.length > 0 ? prev.slice(1) : prev);
   }, []);
 
+  const removeEntry = useCallback((entryId: string) => {
+    if (!isLibraryReady) return;
+
+    setEntries((prev) => {
+      const index = prev.findIndex((entry) => entry.entryId === entryId);
+
+      if (index <= 0) return prev;
+
+      return [...prev.slice(0, index), ...prev.slice(index + 1),];
+    });
+  }, [isLibraryReady]);
+
+  const reorderUpcomingEntries = useCallback((orderedEntryIds: string[]) => {
+    if (!isLibraryReady) return;
+
+    setEntries((prev) => {
+      if (prev.length < 3) return prev;
+
+      const currentEntry = prev[0];
+      const uppcommingEntries = prev.slice(1);
+
+      if (orderedEntryIds.length !== uppcommingEntries.length) return prev;
+
+      const entriesById = new Map(uppcommingEntries.map((entry) => [
+        entry.entryId, entry
+      ]));
+
+      if (new Set(orderedEntryIds).size !== uppcommingEntries.length || orderedEntryIds.some((id) => !entriesById.has(id))) return prev;
+
+      const unchanged = orderedEntryIds.every((id, index) => id === uppcommingEntries[index].entryId);
+
+      if (unchanged) return prev;
+
+      const reordered = orderedEntryIds.map((id) => entriesById.get(id)!);
+
+      return [currentEntry, ...reordered];
+    });
+  }, [isLibraryReady]);
+
   const configKey = JSON.stringify({
     owner,
     deckStructureKey,
@@ -278,5 +317,7 @@ export function useAlbumDeck({
     queueAlbum,
     clearQueue,
     nextCard,
+    removeEntry,
+    reorderUpcomingEntries,
   };
 }

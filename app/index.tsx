@@ -54,6 +54,8 @@ export default function Index() {
     queueAlbum,
     clearQueue,
     nextCard,
+    removeEntry,
+    reorderUpcomingEntries,
   } = useAlbumDeck({
     albums,
     owner,
@@ -263,6 +265,8 @@ export default function Index() {
             toggleGenre={toggleGenre}
             allGenres={allGenres}
             cards={cards}
+            onRemoveEntry={removeEntry}
+            onReorderUpcomingEntries={reorderUpcomingEntries}
           />
           <ShowLibrary
             visible={library}

@@ -9,6 +9,10 @@ dist/
 web-build/
 expo-env.d.ts
 
+# Expo generated native projects
+/android/
+/ios/
+
 # Native
 .kotlin/
 *.orig.*
